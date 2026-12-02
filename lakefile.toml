@@ -1,0 +1,11 @@
+name = "SunflowerAsymmetricBounds"
+version = "1.0.0"
+defaultTargets = ["Sunflower"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.31.0"
+
+[[lean_lib]]
+name = "Sunflower"
