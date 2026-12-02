@@ -1,0 +1,618 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1.15in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+  pdftitle={Asymmetric Stage-Dimension Bounds, Pointed Block Transfer, and the Exact Staircase Barrier for k-Sunflowers},
+  pdfauthor={Lluis Eriksson}
+}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{problem}[theorem]{Open Problem}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\cF}{\mathcal{F}}
+\newcommand{\cG}{\mathcal{G}}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cS}{\mathcal{S}}
+\newcommand{\Span}{\operatorname{span}}
+
+\title{\textbf{Asymmetric Stage-Dimension Bounds, Pointed Block Transfer, and the Exact Staircase Barrier for \texorpdfstring{$k$}{k}-Sunflowers}}
+
+\author{Lluis Eriksson\\[4pt]
+\small Independent Researcher, \"Ostersund, Sweden \quad $\cdot$ \quad \texttt{editor@airr.science}\\[3pt]
+\footnotesize Lean~4.31.0 (\texttt{v1.0.0}): \url{https://github.com/lluiseriksson/sunflower-asymmetric-bounds}}
+
+\date{December 2, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In October 2026, Buci\'c, He, and Lee settled the 1970s Erd\H{o}s--Szemer\'edi sunflower conjecture (Erd\H{o}s Problem~\#857) by proving that any $k$-sunflower-free family $\cF \subseteq 2^{[N]}$ has size at most $3(2 - \frac{1}{16k^3})^N$ for every $k \ge 3$, via a coordinatewise polynomial-slice tester of degree profile $(0, 1, 2, \dots, k-1)$ and a random $1$-of-$D$ block transfer. In this paper we establish three quantitative and structural results sharpening and delineating the exact limits of this method, with every theorem and certificate fully formalized in Lean~4.31.0 + Mathlib (\texttt{0 sorry}, \texttt{0 warnings}, standard axioms only).
+
+First, exploiting the exact nested stage subspaces $U_i = \Span\{1, t, \dots, t^{i-1}\}$ ($\dim U_i = i$ for $1 \le i \le k-1$) via multi-space slice-rank, weighted pigeonhole, and exponential tilting, we prove a general asymmetric vector bound $V_k(D, n) \le \sum_{i=1}^{k-1} \bigl((u_i i + D - i) / u_i^{\alpha_i}\bigr)^n$ for all $\sum \alpha_i = 1$ and $u_i \ge 1$. Taking the uniform tilt $u_i \equiv 5$ and $D = \frac{5}{2}k(k-1)$ yields the closed-form universal bound $|\cF| \le 3(k-1)\bigl(2 - \frac{8}{25k^3}\bigr)^N$ for all $k \ge 3$ and $N \ge 0$, improving the universal exponent saving by a factor of $5.12\times$.
+
+Second, we introduce a \emph{pointed $0$-or-$1$-of-$(D-1)$ block transfer} that allows each block of size $D-1$ to contribute either $\emptyset$ (acting as a sunflower wildcard) or a singleton. Pure finite double counting over $S_N$ combined with the exact binomial mode lower bound boosts the transfer exponent unconditionally by $D/(D-1)$. Coupled with zero-float rational tilting certificates ($Q = 250$), this yields machine-verified bounds $O(N)\cdot 1.98839^N$ for $k=4$ ($11.89\times$ larger saving than $1.999023^N$), $O(N)\cdot 1.99515^N$ for $k=5$ ($9.70\times$), and $O(N)\cdot 1.99754^N$ for $k=6$ ($8.50\times$), approaching the continuous optima $1.988293^N$, $1.995077^N$, and $1.997464^N$ (and asymptotic rate $2 - (0.348\dots)/k^3$).
+
+Third, we prove the \emph{Exact Staircase Barrier Theorem}: over any field of characteristic~$0$, for every $k \ge 4$, every sorted profile $0 \le d_0 \le d_1 \le \dots \le d_{k-1}$, and every alphabet size $D \ge \max(d_{k-1} + k - 1,\, k(k-2))$, a diagonally nonvanishing coordinatewise polynomial-slice $k$-sunflower tester of profile $(d_0, \dots, d_{k-1})$ exists \emph{if and only if} $d_r \ge r$ for every $0 \le r \le k-1$. Thus Naslund--Sawin's symmetric $(1,1,1)$ tester is a $k=3$ phenomenon: for every $k \ge 4$, the staircase $(0, 1, \dots, k-1)$ is the unique componentwise minimum, and even the symmetric profile $(k-2, \dots, k-2)$ admits no nontrivial tester. Conversely, at the boundary $k=4, D=4 = d_3 + 1$, we construct an explicit closed-form $(1,1,1,3)$ tester over $\Q$, demonstrating that the alphabet-size lower bound is sharp.
+\end{abstract}
+
+\section{Introduction and Main Results}
+
+A collection of $k$ distinct subsets $F_0, \dots, F_{k-1} \subseteq [N]$ forms a \emph{$k$-sunflower} (or $\Delta$-system) if there exists a core $C \subseteq [N]$ such that $F_i \cap F_j = C$ for all $0 \le i < j \le k-1$. Erd\H{o}s and Szemer\'edi~\cite{erdosszem1978} conjectured in the 1970s (see also Erd\H{o}s~\cite{erdos1970extremal} and Bloom's Erd\H{o}s Problem~\#857) that for every fixed $k \ge 3$, there exists a constant $c_k < 2$ such that every $k$-sunflower-free family $\cF \subseteq 2^{[N]}$ satisfies $|\cF| \le c_k^N$ for all $N \ge k-1$.
+
+For $k = 3$, the conjecture was resolved by combining the vector-sunflower reduction of Alon, Shpilka, and Umans~\cite{alonshpilkaumans2013} with the polynomial-method cap-set breakthroughs of Croot, Lev, and Pach~\cite{crootlevpach2017} and Ellenberg and Gijswijt~\cite{ellenberggijswijt2017}, and sharpened directly by Naslund and Sawin~\cite{naslundsawin2017} to $c_3 = 3/2^{2/3} \approx 1.88988$ using Tao's slice-rank formulation~\cite{tao2016}. For $k \ge 4$, however, Karingula and Lovett~\cite{karingulalovett2026} recently proved that every faithful tensor for the full Boolean-cube set-sunflower relation has maximal slice rank, ruling out direct Boolean-cube generalizations of Naslund--Sawin.
+
+In October 2026, Buci\'c, He, and Lee~\cite{bucichelee2026} bypassed this Boolean-cube obstruction and proved the Erd\H{o}s--Szemer\'edi conjecture for every $k \ge 3$ by moving to the vector sunflower problem over a large alphabet $[D]$. Recall that $k$ distinct vectors $\mathbf{x}_0, \dots, \mathbf{x}_{k-1} \in [D]^n$ form a \emph{vector $k$-sunflower} if in each coordinate $r \in [n]$, the tuple $((\mathbf{x}_0)_r, \dots, (\mathbf{x}_{k-1})_r)$ is either \emph{monochromatic} (all entries equal) or \emph{rainbow} (all entries pairwise distinct). Let $V_k(D, n)$ denote the maximum size of a $k$-sunflower-free subset of $[D]^n$. Buci\'c, He, and Lee constructed a coordinatewise local tester $q_c : [D]^k \to \Q$ via successive Lagrange interpolation whose terms have degree at most $i - 1$ in variable $a_i$ ($1 \le i \le k-1$), placed all low-degree factors into the uniform space $\Span\{1, t, \dots, t^{k-2}\}$ of dimension $k-1$, deduced
+\[
+  V_k(D, n) \le \bigl((2k)^{2/(k-1)} D^{1 - 1/(k-1)}\bigr)^n,
+\]
+and applied a random $1$-of-$D$ block transfer with $D = 16k^2$ to obtain
+\begin{equation}\label{eq:bhl-bound}
+  |\cF| \le 3\left(2 - \frac{1}{16k^3}\right)^N
+\end{equation}
+for every $k \ge 3$ and every $k$-sunflower-free $\cF \subseteq 2^{[N]}$.
+
+\subsection*{Contributions and Honest Positioning}
+Buci\'c, He, and Lee~\cite[Section~5]{bucichelee2026} explicitly remarked that keeping track of the stage-dependent subspaces $U_j = \Span\{1, t, \dots, t^{j-1}\}$ ($\dim U_j = j$) rather than the uniform space of dimension $k-1$ could slightly improve their vector bound. Our goal in this work is twofold: (i) to push both the asymmetric stage-dimension analysis and the block-transfer reduction to sharp, closed-form and machine-certified quantitative bounds for all $k \ge 3$; and (ii) to answer the fundamental structural question left open by~\cite{bucichelee2026}: \emph{does there exist any lower-degree or more symmetric coordinatewise polynomial-slice $k$-sunflower tester for $k \ge 4$ (analogous to Naslund--Sawin's $(1,1,1)$ tester for $k=3$) that beats the staircase profile $(0, 1, 2, \dots, k-1)$?}
+
+We prove that the answer is strictly \emph{no} for every $k \ge 4$ and every sufficiently large alphabet $D$, and we give a sharp counterexample at $k=4, D=4$. Every result below is formally verified in Lean~4.31.0 + Mathlib with zero \texttt{sorry}, zero warnings, and strictly standard axioms.
+
+\subsection*{Statement of Main Theorems}
+
+\begin{theorem}[Asymmetric Stage-Dimension Tilted Vector Bound]\label{thm:vector-tilted}
+Let $k \ge 2$, $D \ge k - 1$, and $n \ge 1$ be integers. Let $\alpha_1, \dots, \alpha_{k-1} \in \R$ satisfy $\sum_{i=1}^{k-1} \alpha_i = 1$, and let $u_1, \dots, u_{k-1} \ge 1$. Then every $k$-sunflower-free subset $V \subseteq [D]^n$ satisfies
+\begin{equation}\label{eq:vector-tilted}
+  |V| \le \sum_{i=1}^{k-1} \left(\frac{u_i \cdot i + (D - i)}{u_i^{\alpha_i}}\right)^n.
+\end{equation}
+\end{theorem}
+
+The proof of Theorem~\ref{thm:vector-tilted} replaces Stirling/Chernoff estimates with a five-line exact application of the distributive law $\sum_e \prod_r f(e_r) = \prod_r \sum_x f(x)$ and weighted pigeonhole across the $k-1$ stage spaces $\cP_1, \dots, \cP_{k-1}$. Optimizing $u_i = \frac{\alpha_i(D - i)}{(1 - \alpha_i)i}$ recovers the exact Kullback--Leibler divergence $D \exp(-D_{\mathrm{KL}}(\alpha_i \| i/D))$ with zero polynomial prefactor loss; remarkably, even choosing a \emph{single} uniform tilt $u_i \equiv 5$ and $D = \frac{5}{2}k(k-1)$ already captures over $93\%$ of the optimal asymptotic constant and yields an elementary closed-form universal bound:
+
+\begin{corollary}[Universal Closed-Form Set-Sunflower Bound]\label{cor:universal}
+For every integer $k \ge 3$ and every $N \ge 0$, any $k$-sunflower-free family $\cF \subseteq 2^{[N]}$ satisfies
+\begin{equation}\label{eq:universal}
+  |\cF| \le 3(k-1)\left(2 - \frac{8}{25k^3}\right)^N.
+\end{equation}
+\end{corollary}
+
+Since $8/25 = 0.32 = 5.12 \times (1/16)$, Corollary~\ref{cor:universal} improves the universal exponent saving in~\eqref{eq:bhl-bound} by a factor of $5.12\times$ for every $k \ge 3$, while requiring only the elementary bound $e^8 < 5^5$.
+
+Our second main result improves the vector-to-set transfer itself. In~\cite[Proposition~5]{bucichelee2026}, each block $B_i$ has size $D$ and every set in the random test family $\cG$ selects exactly one element from each $B_i$, allowing $t \le (N - s)/(D - 1)$ blocks and producing the exponential base $1 + \rho^{1/(D-1)}$. Observing that the empty set $\emptyset$ has empty intersection with every set—including itself—we instead use blocks of size $D - 1$ and encode $\emptyset$ as state $0$ alongside the $D - 1$ singletons. Any vector $k$-sunflower in $\{0, 1, \dots, D-1\}^m$ still produces a set $k$-sunflower, while the number of blocks packs up to $m \approx \frac{D}{(D-1)^2}(N - s)$, multiplying the exponent by $D/(D-1)$:
+
+\begin{theorem}[Pointed $0$-or-$1$-of-$(D-1)$ Block Transfer]\label{thm:pointed-transfer}
+Let $k \ge 2$, $D \ge 3$, $K \ge 0$, and $0 < \rho < 1$. Suppose that $V_k(D, m) \le K(D\rho)^m$ for every integer $m \ge 0$. Then for every $N \ge 0$, any $k$-sunflower-free family $\cF \subseteq 2^{[N]}$ satisfies
+\begin{equation}\label{eq:pointed-transfer}
+  |\cF| \le K(N + 1)\left(\rho^{-1 - \frac{D}{D-1}} + \rho^{-1}\right)\left(1 + \rho^{\frac{D}{(D-1)^2}}\right)^N.
+\end{equation}
+\end{theorem}
+
+Combining Theorem~\ref{thm:vector-tilted} (via exact denominator-$250$ rational tilting certificates) with Theorem~\ref{thm:pointed-transfer} yields machine-verified improvements for small $k$ that exceed~\eqref{eq:bhl-bound} by an order of magnitude:
+
+\begin{corollary}[Machine-Certified Small-$k$ Bounds]\label{cor:records}
+For every $N \ge 0$, every $k$-sunflower-free family $\cF \subseteq 2^{[N]}$ satisfies:
+\begin{align*}
+  k = 4:\quad |\cF| &\le 3(N + 1)\,C_4 \cdot (1.98839)^N && (\text{BHL: } 1.999023^N;\; 11.89\times \text{ saving}),\\
+  k = 5:\quad |\cF| &\le 4(N + 1)\,C_5 \cdot (1.99515)^N && (\text{BHL: } 1.999500^N;\; 9.70\times \text{ saving}),\\
+  k = 6:\quad |\cF| &\le 5(N + 1)\,C_6 \cdot (1.99754)^N && (\text{BHL: } 1.999711^N;\; 8.50\times \text{ saving}),
+\end{align*}
+where $C_k = \rho_k^{-1 - D_k/(D_k - 1)} + \rho_k^{-1}$ with $(D_4, \rho_4) = (24, 0.7729)$, $(D_5, \rho_5) = (42, 0.8229)$, and $(D_6, \rho_6) = (66, 0.8539)$.
+\end{corollary}
+
+In Section~\ref{sec:asym-bound}, we also compute the continuous KL-balanced optima of Theorems~\ref{thm:vector-tilted} and~\ref{thm:pointed-transfer} for $k \in \{3, 4, 5, 6, 7, 8, 10, 15, 20, 40, 80\}$, giving $1.988293^N$ ($11.99\times$) for $k=4$, $1.995077^N$ ($9.85\times$) for $k=5$, $1.997464^N$ ($8.77\times$) for $k=6$, and asymptotic saving $\lim_{k \to \infty} k^3(2 - c_k^{\mathrm{opt}}) \approx 0.348$ ($5.57\times$ over~\eqref{eq:bhl-bound}).
+
+\medskip
+Our third main result explains structurally why neither Theorem~\ref{thm:vector-tilted} nor any refinement using coordinatewise polynomial-slice testers can reduce the degree profile below the staircase $(0, 1, 2, \dots, k-1)$ for $k \ge 4$.
+
+\begin{definition}[Polynomial-Slice Decomposition of Profile $d$]
+Let $\F$ be a field, $k, D \ge 1$, and $\nu : [D] \to \F$ an injective valuation (canonically $\nu(x) = x$). Given a dimension profile $d = (d_0, \dots, d_{k-1}) \in \N^k$, we say that $q : [D]^k \to \F$ lies in the polynomial-slice space $\cS_\nu(d_0, \dots, d_{k-1})$ if there exist functions $F_{i,j} : [D]^k \to \F$ ($0 \le i < k$, $0 \le j < d_i$), each independent of coordinate $a_i$, such that
+\[
+  q(a_0, \dots, a_{k-1}) = \sum_{i=0}^{k-1} \sum_{j=0}^{d_i - 1} \nu(a_i)^j \, F_{i,j}(a_0, \dots, a_{k-1}).
+\]
+We say $q$ \emph{vanishes off sunflowers} if $q(a_0, \dots, a_{k-1}) = 0$ whenever $(a_0, \dots, a_{k-1})$ is neither monochromatic nor rainbow (i.e., $2 \le |\{a_0, \dots, a_{k-1}\}| \le k - 1$).
+\end{definition}
+
+Note that the Naslund--Sawin Fourier tester for $k = 3$ corresponds to the symmetric profile $(1, 1, 1)$ (constant factor $a_i^0$ in one of the three coordinates), whereas the Buci\'c--He--Lee interpolation tester has the staircase profile $(0, 1, 2, \dots, k - 1)$.
+
+\begin{theorem}[Exact Staircase Universality and Optimality Barrier]\label{thm:barrier}
+Let $\F$ be a field and $\nu : [D] \to \F$ injective. Let $0 \le d_0 \le d_1 \le \dots \le d_{k-1}$ be a monotone profile.
+\begin{enumerate}
+  \item \textbf{(Fixed-reference barrier, all fields, all $k \ge 3$.)} Suppose $d_0 = 0$ and $d_{k-1} < D$. If $d_r < r$ for some $1 \le r \le k - 1$, then every $q \in \cS_\nu(d_0, \dots, d_{k-1})$ that vanishes off sunflowers satisfies $q(a, \dots, a) = 0$ for all $a \in [D]$.
+  \item \textbf{(General profile characterization, $\operatorname{char}(\F) = 0$, all $k \ge 4$.)} Assume $\operatorname{char}(\F) = 0$, $k \ge 4$, and
+  \begin{equation}\label{eq:D-threshold}
+    D \ge \max\bigl(d_{k-1} + k - 1,\; k(k - 2)\bigr).
+  \end{equation}
+  Then there exists $q \in \cS_\nu(d_0, \dots, d_{k-1})$ that vanishes off sunflowers and is not identically zero on the monochromatic diagonal $\{(a, \dots, a) : a \in [D]\}$ \emph{if and only if}
+  \[
+    d_r \ge r \qquad \text{for every } r \in \{0, 1, \dots, k - 1\}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+In particular, for every $k \ge 4$ and $D \ge k(k-2)$, even the symmetric profile $(k-2, k-2, \dots, k-2)$—whose dimension sum $k(k-2)$ is nearly twice the staircase sum $\binom{k}{2}$—admits \emph{no} diagonally nonvanishing $k$-sunflower tester! The proof of the crucial case $r = k - 1$ (Section~\ref{sec:barrier}) uses a remarkably short polynomial-derivative obstruction: any $(k-2)$-element subset $M \subseteq [D]$ determines $q(t^k)$ for $t \notin M$ as a polynomial $P_M(t)$ of degree $\le k(k-3)$; swapping a single element $z \in M \setminus \{a\}$ with $u \notin M$ yields $P_{M_0} \equiv P_{M_1}$ and differentiating at $t = a$ forces $k\,q(a^k)\bigl((\nu(a)-\nu(z))^{-1} - (\nu(a)-\nu(u))^{-1}\bigr) = 0$. This fails at $k = 3$ precisely because $|M| = k - 2 = 1$ leaves no element $z \in M \setminus \{a\}$, cleanly explaining why $(1, 1, 1)$ exists for $k = 3$ and never for $k \ge 4$.
+
+Finally, the alphabet-size lower bound in Theorem~\ref{thm:barrier}(2) cannot be omitted:
+
+\begin{proposition}[Sharpness Witness at $k = 4, D = 4$]\label{prop:sharpness}
+At $k = 4$ and $D = 4$ (where $D = d_3 + 1$), for the non-staircase profile $(1, 1, 1, 3)$ (violating $d_2 \ge 2$), there exists an explicit closed-form $4$-sunflower tester $q \in \cS_{\mathrm{id}}(1, 1, 1, 3)$ over $\Q$ satisfying $q(a, a, a, a) \in \{-6, 2, -2, 6\} \neq 0$ for every $a \in \{0, 1, 2, 3\}$, $q(a_0, a_1, a_2, a_3) \in \{3, -1, 1, -3\} \neq 0$ on every rainbow tuple, and $q(a) = 0$ otherwise.
+\end{proposition}
+
+\section{Multi-Space Slice-Rank and Successive Interpolation}\label{sec:prelim}
+
+We briefly record the two algebraic pillars formalized in \texttt{Sunflower/LinearRank.lean} and \texttt{Sunflower/Interpolation.lean}.
+
+\begin{lemma}[Asymmetric Multi-Space Slice-Rank]\label{lem:multi-rank}
+Let $\F$ be a field, $U$ a finite set, $V \subseteq U$, and $k \ge 1$. Suppose $f : U^{k+1} \to \F$ is $(k+1)$-diagonal on $V$ (meaning $f(x_0, \dots, x_k) \neq 0 \iff x_0 = \dots = x_k$ for all $x_0, \dots, x_k \in V$). Suppose there exist subspaces $\cP_1, \dots, \cP_k \subseteq \F^U$ such that
+\[
+  f(x_0, \dots, x_k) = \sum_{i=1}^{k} \sum_{j=1}^{m_i} p_{i,j}(x_i)\, G_{i,j}(x_0, \dots, \widehat{x_i}, \dots, x_k)
+\]
+with $p_{i,j} \in \cP_i$ and each $G_{i,j}$ independent of $x_i$. Then
+\[
+  |V| \le \dim\!\left(\sum_{i=1}^k \cP_i\right) \le \sum_{i=1}^k \dim \cP_i.
+\]
+\end{lemma}
+
+\begin{proof}
+Set $\cP = \sum_{i=1}^k \cP_i \subseteq \F^U$ and let $d = \dim \cP$. If $|V| > d$, the linear evaluation map $\varphi : \F^V \to \F^d$ pairing $h \in \F^V$ against a basis of $\cP$ restricted to $V$ has nontrivial kernel, yielding $h : V \to \F$ not identically zero with $\sum_{x \in V} h(x) g(x) = 0$ for all $g \in \cP$. Choose $a \in V$ with $h(a) \neq 0$ and consider
+\[
+  S = \sum_{x_1, \dots, x_k \in V} f(a, x_1, \dots, x_k) \prod_{i=1}^k h(x_i).
+\]
+By $(k+1)$-diagonality of $f$ on $V$, only $x_1 = \dots = x_k = a$ contributes, giving $S = f(a, \dots, a) h(a)^k \neq 0$. On the other hand, substituting the decomposition of $f$ and summing over $x_i$ first in the $i$-th block yields $\sum_{x_i \in V} h(x_i) p_{i,j}(x_i) = 0$ since $p_{i,j} \in \cP_i \subseteq \cP$, forcing $S = 0$, a contradiction. Subadditivity of subspace dimension gives $|V| \le \dim \cP \le \sum_{i=1}^k \dim \cP_i$.
+\end{proof}
+
+\begin{lemma}[Successive Lagrange Interpolation~\cite{bucichelee2026}]\label{lem:interp}
+For every $k \ge 2$, $D \ge 1$, field $\F$, and injective $\nu : [D] \to \F$, there exists a local tester $q : [D]^k \to \F$ such that $q(a) = 1$ on monochromatic tuples, $q(a) \neq 0$ on rainbow tuples, $q$ vanishes off sunflowers, and $q \in \cS_\nu(0, 1, 2, \dots, k - 1)$.
+\end{lemma}
+
+\begin{proof}[Proof sketch]
+Formalized in \texttt{Sunflower/Interpolation.lean}. Set $e_{a_0}(t) = \mathbf{1}_{t = a_0}$ and $\Delta_h(a) = \prod_{i=h}^{k-1} e_{a_0}(a_i)$ ($\Delta_k = 1$). Inductively for $h = 1, \dots, k - 1$, define the degree-$(h-1)$ polynomial
+\[
+  P_h(a_0, \dots, a_{h-1}; t) := \prod_{i=1}^{h-1} \frac{t - \nu(a_i)}{\nu(a_0) - \nu(a_i)}
+\]
+when $(a_0, \dots, a_{h-1})$ is rainbow and $0$ otherwise, and set $R_0 = 1$, $R_h = R_{h-1}(e_{a_0}(a_h) - P_h(a_{<h}; \nu(a_h)))$. By induction, $R_h(a)$ is nonzero iff $(a_0, \dots, a_h)$ is rainbow and
+\[
+  \Delta_1(a) = \sum_{i=1}^{h} R_{i-1}(a_{<i}) P_i(a_{<i}; \nu(a_i)) \Delta_{i+1}(a) + R_h(a_{\le h})\Delta_{h+1}(a).
+\]
+Setting $h = k - 1$ and $q(a) = \Delta_1(a) - R_{k-1}(a)$ yields $q \in \cS_\nu(0, 1, \dots, k-1)$ with all required support properties.
+\end{proof}
+
+\section{Asymmetric Stage-Dimension Tilting}\label{sec:asym-bound}
+
+\subsection{Proof of Theorem~\ref{thm:vector-tilted}}
+
+\begin{proof}[Proof of Theorem~\ref{thm:vector-tilted}]
+Let $V \subseteq [D]^n$ be $k$-sunflower-free, and take $q \in \cS_{\mathrm{id}}(0, 1, \dots, k-1)$ over $\Q$ from Lemma~\ref{lem:interp}. Define $T(\mathbf{x}_0, \dots, \mathbf{x}_{k-1}) = \prod_{r=1}^n q((\mathbf{x}_0)_r, \dots, (\mathbf{x}_{k-1})_r)$. Since $T$ is a sunflower tester, $T$ is $k$-diagonal on $V$.
+
+For each $i \in \{1, \dots, k-1\}$ and $0 \le j < i$, the coefficient function $F_{i,j}(a_0, \dots, a_{k-1})$ is independent of $a_i$; by multivariate Lagrange interpolation on $[D]^{k-1}$, $F_{i,j}$ expands as a linear combination of monomials $\prod_{\ell \neq i} a_\ell^{e_\ell}$ with $0 \le e_\ell < D$. Substituting into $q$ yields a monomial expansion
+\[
+  q(a_0, \dots, a_{k-1}) = \sum_{e \in [D]^k} c_q(e) \prod_{\ell=0}^{k-1} a_\ell^{e_\ell}
+\]
+such that every active exponent tuple ($c_q(e) \neq 0$) satisfies $e_i < i$ for at least one $i \in \{1, \dots, k-1\}$.
+
+Expanding $T(\mathbf{x}_0, \dots, \mathbf{x}_{k-1}) = \prod_{r=1}^n q((\mathbf{x}_0)_r, \dots, (\mathbf{x}_{k-1})_r)$ distributes into a sum over exponent matrices $E \in ([D]^k)^n$ with coefficient $\prod_{r=1}^n c_q(E_r)$. Whenever $\prod_r c_q(E_r) \neq 0$, each coordinate $r \in [n]$ admits an index $\iota(r) \in \{1, \dots, k-1\}$ with $E_{r, \iota(r)} < \iota(r)$. Let $n_i = |\{r \in [n] : \iota(r) = i\}|$. Since
+\[
+  \sum_{i=1}^{k-1} n_i = n = \sum_{i=1}^{k-1} \alpha_i n,
+\]
+weighted pigeonhole yields some $i_0 = \mathrm{owner}(E) \in \{1, \dots, k-1\}$ such that $n_{i_0} \ge \alpha_{i_0} n$, and hence at least $\alpha_{i_0} n$ coordinates $r \in [n]$ satisfy $E_{r, i_0} < i_0$.
+
+For each $i \in \{1, \dots, k-1\}$, let
+\[
+  S_i := \Bigl\{ e \in [D]^n : \bigl|\{r \in [n] : e_r < i\}\bigr| \ge \alpha_i n \Bigr\}
+\]
+and let $\cP_i \subseteq \Q^{[D]^n}$ be the subspace spanned by the monomials $\{\mathbf{v} \mapsto \prod_{r=1}^n v_r^{e_r} : e \in S_i\}$. Grouping every active matrix $E$ by $\mathrm{owner}(E) = i$ and its $i$-th column $e = (E_{r, i})_{r=1}^n \in S_i$ gives a multi-space slice decomposition of $T$ into $\cP_1, \dots, \cP_{k-1}$. Lemma~\ref{lem:multi-rank} therefore yields
+\[
+  |V| \le \sum_{i=1}^{k-1} \dim \cP_i \le \sum_{i=1}^{k-1} |S_i|.
+\]
+Finally, for each $i \in \{1, \dots, k-1\}$, write $\operatorname{cnt}_i(e) = |\{r \in [n] : e_r < i\}|$. Since $u_i \ge 1$, every $e \in S_i$ satisfies $1 \le u_i^{\operatorname{cnt}_i(e) - \alpha_i n}$. Distributing the product over the sum gives
+\begin{align*}
+  |S_i|
+  &\le \sum_{e \in [D]^n} u_i^{\operatorname{cnt}_i(e) - \alpha_i n}
+   = u_i^{-\alpha_i n} \sum_{e \in [D]^n} \prod_{r=1}^n u_i^{\mathbf{1}_{e_r < i}} \\
+  &= u_i^{-\alpha_i n} \prod_{r=1}^n \sum_{x=0}^{D-1} u_i^{\mathbf{1}_{x < i}}
+   = u_i^{-\alpha_i n} \bigl(u_i \cdot i + (D - i)\bigr)^n
+   = \left(\frac{u_i \cdot i + (D - i)}{u_i^{\alpha_i}}\right)^n.
+\end{align*}
+Summing over $i = 1, \dots, k-1$ completes the proof.
+\end{proof}
+
+\subsection{Uniform Tilt and Proof of Corollary~\ref{cor:universal}}
+
+Setting a uniform tilt $u_i \equiv u > 1$ in Theorem~\ref{thm:vector-tilted} produces a remarkably clean closed-form estimate. Using $1 + x \le e^x$:
+\[
+  \frac{u i + (D - i)}{D \, u^{\alpha_i}}
+  = \left(1 + \frac{(u - 1) i}{D}\right) e^{-\alpha_i \log u}
+  \le \exp\!\left(\frac{(u - 1) i}{D} - \alpha_i \log u\right).
+\]
+Equating the exponent to $-\lambda$ across all $i = 1, \dots, k - 1$ sets $\alpha_i = \frac{\lambda + (u - 1)i/D}{\log u}$; summing over $i = 1, \dots, k-1$ via $\sum_{i=1}^{k-1} i = \frac{k(k-1)}{2}$ forces $\sum \alpha_i = 1$ precisely when
+\[
+  \lambda = \frac{\log u}{k - 1} - \frac{(u - 1) k}{2 D}.
+\]
+Maximizing $\lambda / D$ over $D$ gives $D \approx \frac{(u - 1)k(k - 1)}{\log u}$ and saving rate $\frac{(\log u)^2}{2(u - 1) k(k - 1)^2}$, whose coefficient $\frac{(\log u)^2}{2(u - 1)}$ peaks at $u \approx 4.920$ ($0.323805$). Selecting the integer $u = 5$ and the exact integer $D = \frac{5}{2} k(k - 1)$ gives $\lambda = \frac{\log 5 - 4/5}{k - 1}$ and hence:
+
+\begin{corollary}[Uniform-Tilt Closed-Form Vector Bound]\label{cor:vec-closed}
+For every $k \ge 3$ and $n \ge 0$, with $D = \frac{5}{2}k(k-1)$ and $\lambda = \frac{\log 5 - 4/5}{k-1}$,
+\[
+  V_k(D, n) \le (k - 1)\bigl(D e^{-\lambda}\bigr)^n.
+\]
+\end{corollary}
+
+\begin{proof}[Proof of Corollary~\ref{cor:universal}]
+Combine Corollary~\ref{cor:vec-closed} with the constant-prefactor $1$-of-$D$ block transfer (Theorem~\ref{thm:one-of-D} in Section~\ref{sec:transfer} below, formalized as \texttt{transfer\_one\_of\_D}) with $K = k - 1$ and $\rho = e^{-\lambda}$.
+From $2.7182818283 < e < 2.7182818286$ we have $e^8 < 3125 = 5^5$ (so $\log 5 > 8/5$), $5 < e^2$ (so $\log 5 < 2$), and $e^3 < 32 = 2^5$ (so $\log 2 > 3/5$).
+Hence $\lambda < \frac{2 - 4/5}{2} = \frac{3}{5} < \log 2$, giving $1 + \rho^{-1} = 1 + e^\lambda < 3$.
+On the other hand, $\lambda > \frac{4/5}{k-1}$, so
+\[
+  \frac{\lambda}{D - 1} > \frac{\lambda}{D} > \frac{4/5}{(k-1)\cdot \frac{5}{2}k(k-1)} = \frac{8}{25 k(k-1)^2} =: x.
+\]
+Using $e^{-x} \le (1 + x)^{-1} = 1 - \frac{x}{1 + x} = 1 - \frac{8}{25k(k-1)^2 + 8}$ and noting that $25k^3 - \bigl(25k(k-1)^2 + 8\bigr) = 50k^2 - 25k - 8 \ge 367 > 0$ for all $k \ge 3$, we conclude
+\[
+  1 + \rho^{1/(D-1)} = 1 + e^{-\lambda/(D-1)} \le 2 - \frac{8}{25k^3}. \qedhere
+\]
+\end{proof}
+
+\subsection{Continuous KL-Balanced Optima Across \texorpdfstring{$k$}{k}}
+
+For each fixed $k$ and $D > \binom{k}{2}$, the exact optimum of Theorem~\ref{thm:vector-tilted} equates $D_{\mathrm{KL}}(\alpha_i \| i/D) = \lambda$ subject to $\sum_{i=1}^{k-1} \alpha_i = 1$. Table~\ref{tab:comparison} compares Buci\'c--He--Lee~\eqref{eq:bhl-bound} against our continuous optima with both the $1$-of-$D$ transfer and the pointed $0$-or-$1$ transfer of Theorem~\ref{thm:pointed-transfer}, alongside our Lean-certified rational bounds.
+
+\begin{table}[h]
+\centering
+\caption{Comparison of exponential bases $c_k$ for $k$-sunflower-free families in $2^{[N]}$ ($|\cF| \le O_k(N)\,c_k^N$).}\label{tab:comparison}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}rcccccrr@{}}
+\toprule
+$k$ & BHL~\cite{bucichelee2026} & Asym + $1$-of-$D$ & Asym + Pointed $0/1$ & $D^*$ & Lean-Certified & Gain vs BHL & $k^3(2 - c_k^{\mathrm{opt}})$ \\
+\midrule
+$3$  & $1.997685$ & $1.961976$ & $1.958011$ & $10$    & ---       & $18.14\times$ & $1.1337$ \\
+$4$  & $1.999023$ & $1.988771$ & $1.988293$ & $24$    & $1.98839$ & $11.99\times$ ($11.89\times$) & $0.7493$ \\
+$5$  & $1.999500$ & $1.995191$ & $1.995077$ & $42$    & $1.99515$ & $9.85\times$ ($9.70\times$)   & $0.6154$ \\
+$6$  & $1.999711$ & $1.997501$ & $1.997464$ & $66$    & $1.99754$ & $8.77\times$ ($8.50\times$)   & $0.5479$ \\
+$7$  & $1.999818$ & $1.998536$ & $1.998521$ & $94$    & ---       & $8.12\times$  & $0.5075$ \\
+$8$  & $1.999878$ & $1.999069$ & $1.999062$ & $127$   & ---       & $7.69\times$  & $0.4805$ \\
+$10$ & $1.999938$ & $1.999555$ & $1.999553$ & $206$   & ---       & $7.15\times$  & $0.4470$ \\
+$20$ & $1.999992$ & $1.999951$ & $1.999951$ & $893$   & ---       & $6.27\times$  & $0.3919$ \\
+$80$ & $1.9999999$ & $1.9999993$ & $1.9999993$ & $15174$ & ---    & $5.74\times$  & $0.3586$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{remark}
+For $k = 3$, Naslund and Sawin's direct Boolean-cube bound $1.88988^N$ remains strictly better than block-transfer bounds (as noted in~\cite{bucichelee2026}); for every $k \ge 4$, Table~\ref{tab:comparison} improves the best known upper bounds on $k$-sunflower-free families.
+\end{remark}
+
+\section{Pointed \texorpdfstring{$0$-or-$1$}{0-or-1} Block Transfer and Rational Certificates}\label{sec:transfer}
+
+Both block transfers rely on a single measure-free double-counting lemma over the symmetric group $S_N$ (\texttt{double\_count\_perm\_family} in \texttt{Sunflower/BlockTransfer.lean}):
+
+\begin{lemma}[Symmetric-Group Double Counting]\label{lem:double-count}
+Let $0 \le s \le N$, and let $\cF_s, \cG_0 \subseteq \binom{[N]}{s}$. For each permutation $\sigma \in S_N$, set $\sigma(\cG_0) = \{\sigma(G) : G \in \cG_0\}$. If $|\cF_s \cap \sigma(\cG_0)| \le M$ for every $\sigma \in S_N$, then
+\[
+  |\cF_s|\cdot |\cG_0| \le \binom{N}{s} M.
+\]
+\end{lemma}
+
+\begin{proof}
+For any $F, G \in \binom{[N]}{s}$, the count $c(F, G) = |\{\sigma \in S_N : \sigma(G) = F\}|$ is independent of $(F, G)$ (by conjugating with permutations mapping $F_1 \mapsto F_2$ and $G_1 \mapsto G_2$). Summing over all $F \in \binom{[N]}{s}$ yields $c(F, G)\binom{N}{s} = N!$. Double counting pairs $(\sigma, F) \in S_N \times \cF_s$ with $F \in \sigma(\cG_0)$ gives
+\[
+  |\cF_s|\,|\cG_0|\,N!
+  = \binom{N}{s} \sum_{F \in \cF_s} \sum_{G \in \cG_0} c(F, G)
+  = \binom{N}{s} \sum_{\sigma \in S_N} |\cF_s \cap \sigma(\cG_0)|
+  \le \binom{N}{s} N!\, M.
+\]
+Dividing by $N! > 0$ completes the proof.
+\end{proof}
+
+Applying Lemma~\ref{lem:double-count} to $t = \min(s, \lfloor (N - s)/(D - 1) \rfloor)$ disjoint blocks of size $D$ plus a fixed root $R_0$ of size $s - t$ (where $|\cG_0| = D^t$) immediately recovers the constant-prefactor $1$-of-$D$ transfer (formalized as \texttt{transfer\_one\_of\_D}):
+
+\begin{theorem}[Constant-Prefactor $1$-of-$D$ Transfer~\cite{bucichelee2026}]\label{thm:one-of-D}
+If $k \ge 2$, $D \ge 2$, $K \ge 0$, $0 < \rho < 1$, and $V_k(D, t) \le K(D\rho)^t$ for all $t \ge 0$, then every $k$-sunflower-free $\cF \subseteq 2^{[N]}$ satisfies $|\cF| \le K(1 + \rho^{-1})(1 + \rho^{1/(D-1)})^N$.
+\end{theorem}
+
+We now prove the sharpened pointed $0$-or-$1$ transfer (Theorem~\ref{thm:pointed-transfer}), beginning with an elementary exact mode bound requiring no Stirling approximation.
+
+\begin{lemma}[Binomial Mode Lower Bound]\label{lem:mode}
+For every $m \ge 0$ and $D \ge 2$, setting $r := \lfloor (m(D - 1) + D - 1)/D \rfloor$, we have $r \le m$ and
+\[
+  (m + 1)\binom{m}{r}(D - 1)^r \ge D^m.
+\]
+\end{lemma}
+
+\begin{proof}
+Let $T_j = \binom{m}{j}(D-1)^j$. Since $(j + 1)T_{j+1} = (m - j)(D - 1)T_j$, we have $T_j \le T_{j+1}$ for $j < r$ (as $(j + 1)D \le m(D - 1) + D - 1 \iff j + 1 \le (m - j)(D - 1)$) and $T_{j+1} \le T_j$ for $r \le j < m$. Thus $T_j \le T_r$ for all $0 \le j \le m$, and $D^m = ((D - 1) + 1)^m = \sum_{j=0}^m T_j \le (m + 1) T_r$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:pointed-transfer}]
+Fix $s \in \{0, \dots, N\}$ and let $\cF_s = \{F \in \cF : |F| = s\}$. Set $m = 0$ if $s = 0$, and otherwise
+\[
+  m := \min\!\left(\left\lfloor \frac{D(s - 1)}{D - 1} \right\rfloor,\; \left\lfloor \frac{D(N - s)}{(D - 1)^2} \right\rfloor\right),
+  \qquad r := \left\lfloor \frac{m(D - 1) + (D - 1)}{D} \right\rfloor.
+\]
+Then $r \le m$, $r \le s$ (since $m(D - 1) + (D - 1) < (s + 1)D$), and $m(D - 1) + (s - r) \le N$ (since $rD \ge m(D - 1)$ implies $D(m(D - 1) + s - r) \le m(D - 1)^2 + Ds \le D(N - s) + Ds = DN$).
+
+Partition $m(D - 1) + (s - r)$ elements of $[N]$ into $m$ disjoint blocks $B_1, \dots, B_m$ of size $D - 1$ and a disjoint root $R_0$ of size $s - r$. Define the injective map $\psi : \{0, 1, \dots, D - 1\}^m \to 2^{[N]}$ sending a vector $v$ to $R_0$ union the $j$-th element of $B_i$ for each coordinate $i$ with $v_i = j \ge 1$ (and choosing $\emptyset \subseteq B_i$ when $v_i = 0$).
+
+\emph{Sunflower preservation:} If $k$ distinct vectors $v^{(0)}, \dots, v^{(k-1)}$ form a vector $k$-sunflower in $\{0, \dots, D-1\}^m$, then in every block $B_i$: (a) if $v^{(a)}_i = v_i$ is monochromatic, all $k$ sets have identical intersection with $B_i$ (either $\emptyset$ if $v_i = 0$ or the same singleton if $v_i \ge 1$); (b) if $v^{(0)}_i, \dots, v^{(k-1)}_i$ are pairwise distinct, at most one is $0$ and the rest are distinct singletons, so all pairwise intersections inside $B_i$ are $\emptyset$. Together with the common root $R_0$, the sets $\psi(v^{(0)}), \dots, \psi(v^{(k-1)})$ form a set $k$-sunflower (and applying any $\sigma \in S_N$ preserves sunflowers).
+
+Let $W_r \subseteq \{0, \dots, D-1\}^m$ be the vectors with exactly $r$ nonzero entries, and set $\cG_0 = \psi(W_r) \subseteq \binom{[N]}{s}$. Then $|\cG_0| = |W_r| = \binom{m}{r}(D - 1)^r$, and for every $\sigma \in S_N$ we have $|\cF_s \cap \sigma(\cG_0)| \le V_k(D, m) \le K(D\rho)^m$. By Lemma~\ref{lem:double-count} and Lemma~\ref{lem:mode},
+\[
+  |\cF_s|
+  \le \binom{N}{s} \frac{K(D\rho)^m}{\binom{m}{r}(D - 1)^r}
+  \le \binom{N}{s} K(m + 1)\rho^m.
+\]
+Since $D \ge 3$ implies $D \le (D - 1)^2$, we have $m \le N$. Moreover, since $0 < \rho < 1$,
+\[
+  \rho^m \le \rho^{-1 - \frac{D}{D-1}} \bigl(\rho^{\frac{D}{D-1}}\bigr)^s
+    + \rho^{-1} \bigl(\rho^{\frac{D}{(D-1)^2}}\bigr)^{N - s}.
+\]
+Summing over $s = 0, \dots, N$ via the binomial theorem gives
+\[
+  |\cF| \le K(N + 1)\!\left[\rho^{-1 - \frac{D}{D-1}}\bigl(1 + \rho^{\frac{D}{D-1}}\bigr)^N
+    + \rho^{-1}\bigl(1 + \rho^{\frac{D}{(D-1)^2}}\bigr)^N\right].
+\]
+Finally, $\frac{D}{(D-1)^2} \le \frac{D}{D-1}$ implies $\rho^{\frac{D}{D-1}} \le \rho^{\frac{D}{(D-1)^2}}$, yielding~\eqref{eq:pointed-transfer}.
+\end{proof}
+
+\subsection{Zero-Float Rational Certificates for Corollary~\ref{cor:records}}
+
+To certify Corollary~\ref{cor:records} in Lean~4 without floating-point or transcendental approximations, we choose exact rational weights $\alpha_i = a_i / Q$ ($Q = 250$, $\sum_{i=1}^{k-1} a_i = 250$), rational tilts $u_i \ge 1$, a rational target $\rho$, and a rational square-root pivot $m$ satisfying two finite rational power inequalities:
+\[
+  \left(\frac{u_i i + (D - i)}{D \rho}\right)^{250} \le u_i^{a_i} \quad (1 \le i \le k - 1),
+  \qquad
+  \rho^D \le m^{D - 1} \quad\text{and}\quad m \le (B - 1)^{D - 1}.
+\]
+The first guarantees $V_k(D, n) \le (k - 1)(D\rho)^n$ by Theorem~\ref{thm:vector-tilted}; the second implies $\rho^D \le (B - 1)^{(D - 1)^2}$, i.e., $1 + \rho^{D/(D-1)^2} \le B$, while keeping all exponents $\le 250$ for instant kernel verification by \texttt{norm\_num}. The exact parameters certified in \texttt{Sunflower/MainTheorems.lean} and independently verified in \texttt{scripts/verify\_certificates.py} are listed in Table~\ref{tab:certs}.
+
+\begin{table}[h]
+\centering
+\caption{Zero-float $Q = 250$ rational certificates verified in Lean~4.31.0 (\texttt{record\_k4}, \texttt{record\_k5}, \texttt{record\_k6}).}\label{tab:certs}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}rrllllll@{}}
+\toprule
+$k$ & $D$ & $(a_1, \dots, a_{k-1})$ & $(u_1, \dots, u_{k-1})$ & $\rho$ & Pivot $m$ & Certified $B$ \\
+\midrule
+$4$ & $24$ & $(62, 85, 103)$ & $(\frac{38}{5}, \frac{28}{5}, \frac{49}{10})$ & $\frac{7729}{10000}$ & $\frac{76437}{100000}$ & $\frac{198839}{100000} = 1.98839$ \\[3pt]
+$5$ & $42$ & $(42, 57, 70, 81)$ & $(\frac{83}{10}, 6, 5, \frac{9}{2})$ & $\frac{8229}{10000}$ & $\frac{40957}{50000}$ & $\frac{39903}{20000} = 1.99515$ \\[3pt]
+$6$ & $66$ & $(31, 42, 51, 59, 67)$ & $(\frac{47}{5}, \frac{13}{2}, \frac{27}{5}, \frac{24}{5}, \frac{22}{5})$ & $\frac{8539}{10000}$ & $\frac{42597}{50000}$ & $\frac{99877}{50000} = 1.99754$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{The Exact Staircase Barrier}\label{sec:barrier}
+
+This section proves Theorem~\ref{thm:barrier} and Proposition~\ref{prop:sharpness} (\texttt{Sunflower/ParetoBarrier.lean}). For any finite subset $A \subseteq \F$, define the \emph{Lagrange annihilator weight} $w_A : \F \to \F$ by
+\[
+  w_A(x) := \begin{cases}
+    \displaystyle \prod_{y \in A \setminus \{x\}} (x - y)^{-1} & \text{if } x \in A,\\
+    0 & \text{if } x \notin A.
+  \end{cases}
+\]
+Clearly $w_A(x) \neq 0$ for all $x \in A$.
+
+\begin{lemma}[Lagrange Annihilator Identity]\label{lem:lagrange-annih}
+If $A \subseteq \F$ has cardinality $|A| = d + 1$, then $\sum_{x \in A} w_A(x)\, x^j = 0$ for every integer $0 \le j < d$.
+\end{lemma}
+
+\begin{proof}
+The Lagrange interpolant $L(X) := \sum_{x \in A} w_A(x) x^j \prod_{y \in A \setminus \{x\}} (X - y) \in \F[X]$ has degree at most $d$ and satisfies $L(z) = z^j$ for all $z \in A$. Hence $L(X) - X^j$ has degree at most $d < |A|$ and vanishes on $A$, so $L(X) = X^j$ identically in $\F[X]$. Extracting the coefficient of $X^d$ gives $\sum_{x \in A} w_A(x) x^j = [X^d](X^j) = 0$ since $j < d$.
+\end{proof}
+
+\begin{lemma}[Fundamental Diagonal Annihilator Equation]\label{lem:diag-annih}
+Let $\nu : [D] \to \F$ be injective, and suppose $q \in \cS_\nu(d_0, \dots, d_{k-1})$ vanishes off sunflowers. Let $A_0, \dots, A_{k-1} \subseteq [D]$ satisfy $|A_i| = d_i + 1$ for all $i$, and suppose that $A_0 \times \dots \times A_{k-1}$ contains no rainbow tuple. Then
+\begin{equation}\label{eq:diag-annih}
+  \sum_{x \in \bigcap_{i=0}^{k-1} A_i} \left(\prod_{i=0}^{k-1} w_{\nu(A_i)}(\nu(x))\right) q(x, \dots, x) = 0.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Consider the tensor contraction $\Sigma := \sum_{a \in [D]^k} \bigl(\prod_{i=0}^{k-1} w_{\nu(A_i)}(\nu(a_i))\bigr) q(a_0, \dots, a_{k-1})$.
+On the one hand, substituting $q(a) = \sum_{i=0}^{k-1} \sum_{j=0}^{d_i - 1} \nu(a_i)^j F_{i,j}(a)$ and summing over $a_i$ first in the $(i, j)$ term produces the factor $\sum_{y \in \nu(A_i)} w_{\nu(A_i)}(y) y^j = 0$ by Lemma~\ref{lem:lagrange-annih}; hence $\Sigma = 0$.
+On the other hand, $w_{\nu(A_i)}(\nu(a_i)) = 0$ outside $A_i$, and for $a \in \prod_{i=0}^{k-1} A_i$ no tuple is rainbow while $q$ vanishes on every non-monochromatic, non-rainbow tuple. Thus only monochromatic tuples $(x, \dots, x)$ with $x \in \bigcap_{i=0}^{k-1} A_i$ survive, giving~\eqref{eq:diag-annih}.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:barrier}]
+The ``if'' direction of (2) follows immediately from Lemma~\ref{lem:interp} and monotonicity of $\cS_\nu(d)$: if $d_r \ge r$ for all $r$, then $\cS_\nu(0, 1, \dots, k - 1) \subseteq \cS_\nu(d_0, \dots, d_{k-1})$.
+
+For the ``only if'' directions, suppose $d_r < r$ for some $r \in \{1, \dots, k - 1\}$ (since $d_0 \ge 0$). Note that whenever $A_0, \dots, A_r \subseteq S$ for a set $S$ of size $|S| \le r$, the pigeonhole principle ensures that among the $r + 1$ entries $a_0, \dots, a_r \in S$ at least two must repeat, so $A_0 \times \dots \times A_{k-1}$ contains no rainbow tuple.
+
+\medskip
+\noindent\textbf{Part (1): Fixed reference ($d_0 = 0$, any field $\F$, $k \ge 3$, $d_{k-1} < D$).}
+Fix any $a \in [D]$. Choose $S \subseteq [D]$ containing $a$ with $|S| = \min(r, D) \le r$. For every $0 \le i \le r$ we have $d_i + 1 \le d_r + 1 \le r$ and $d_i + 1 \le D$, so $d_i + 1 \le |S|$. Choose $A_0 = \{a\}$, choose $A_i \subseteq S$ with $a \in A_i$ and $|A_i| = d_i + 1$ for $1 \le i \le r$, and choose $A_i \subseteq [D]$ with $a \in A_i$ and $|A_i| = d_i + 1$ for $r < i < k$. Then $\bigcap_{i=0}^{k-1} A_i = \{a\}$ (because $A_0 = \{a\}$) and $A_0 \times \dots \times A_{k-1}$ has no rainbow tuple. Equation~\eqref{eq:diag-annih} collapses to
+\[
+  \left(\prod_{i=0}^{k-1} w_{\nu(A_i)}(\nu(a))\right) q(a, \dots, a) = 0,
+\]
+and since every $w_{\nu(A_i)}(\nu(a)) \neq 0$, we obtain $q(a, \dots, a) = 0$.
+
+\medskip
+\noindent\textbf{Part (2): General profile ($\operatorname{char}(\F) = 0$, $k \ge 4$, $D \ge \max(d_{k-1} + k - 1,\, k(k - 2))$).}
+We split into two exhaustive cases depending on whether $r \le k - 2$ or $r = k - 1$.
+
+\emph{Case 1: $r \le k - 2$.}
+Fix any $a \in [D]$. Since $1 \le r \le k - 2 < D$, pick $S \subseteq [D]$ of size $|S| = r$ containing $a$, and set $T := ([D] \setminus S) \cup \{a\}$. Notice that $|T| = D - r + 1 \ge d_{k-1} + 1$ because $D \ge d_{k-1} + k - 1 > d_{k-1} + r$.
+Choose $A_i \subseteq S$ of size $d_i + 1$ containing $a$ for $0 \le i \le r$, and choose $A_i \subseteq T$ of size $d_i + 1$ containing $a$ for $r < i \le k - 1$. Then:
+\begin{itemize}
+  \item $A_0, \dots, A_r \subseteq S$ with $|S| = r$ rules out all rainbow tuples in $\prod_{i=0}^{k-1} A_i$;
+  \item $A_0 \subseteq S$ and $A_{k-1} \subseteq T$ imply $\bigcap_{i=0}^{k-1} A_i \subseteq S \cap T = \{a\}$, so $\bigcap_{i=0}^{k-1} A_i = \{a\}$.
+\end{itemize}
+Equation~\eqref{eq:diag-annih} again collapses to a single nonzero-weight multiple of $q(a, \dots, a)$, forcing $q(a, \dots, a) = 0$.
+
+\emph{Case 2: $r = k - 1$.}
+By monotonicity, $d_0 \le d_1 \le \dots \le d_{k-1} \le k - 2$, so $q \in \cS_\nu(k - 2, \dots, k - 2)$. Applying Lemma~\ref{lem:diag-annih} with $A_0 = \dots = A_{k-1} = S$ to any $(k - 1)$-element subset $S \subseteq [D]$ (no tuple in $S^k$ is rainbow) yields
+\begin{equation}\label{eq:sym-annih}
+  \sum_{x \in S} w_{\nu(S)}(\nu(x))^k \, q(x, \dots, x) = 0 \qquad \forall S \subseteq [D],\; |S| = k - 1.
+\end{equation}
+For any $(k - 2)$-element subset $M \subseteq [D]$, define the polynomial $P_M \in \F[X]$ of degree at most $k(k - 3)$ by
+\[
+  P_M(X) := -(-1)^k \sum_{x \in M} \frac{q(x, \dots, x)}{\prod_{y \in M \setminus \{x\}} (\nu(x) - \nu(y))^k} \prod_{y \in M \setminus \{x\}} (X - \nu(y))^k.
+\]
+For every $t \in [D] \setminus M$, applying~\eqref{eq:sym-annih} to $S = M \cup \{t\}$ and multiplying through by $\prod_{y \in M} (\nu(t) - \nu(y))^k$ gives
+\[
+  q(t, \dots, t) + (-1)^k \sum_{x \in M} \frac{q(x, \dots, x)}{\prod_{y \in M \setminus \{x\}} (\nu(x) - \nu(y))^k} \prod_{y \in M \setminus \{x\}} (\nu(t) - \nu(y))^k = 0,
+\]
+that is, $P_M(\nu(t)) = q(t, \dots, t)$ for all $t \in [D] \setminus M$.
+
+Now fix any $a \in [D]$. Because $k \ge 4$, we have $k - 2 \ge 2$, so we may choose a $(k - 2)$-element subset $M_0 \subseteq [D]$ containing $a$, an element $z \in M_0 \setminus \{a\}$, and an element $u \in [D] \setminus M_0$. Set $M_1 := (M_0 \setminus \{z\}) \cup \{u\}$, so $|M_1| = k - 2$ and $a \in M_0 \cap M_1$. For every $t \in W := [D] \setminus (M_0 \cup \{u\})$,
+\[
+  P_{M_0}(\nu(t)) = q(t, \dots, t) = P_{M_1}(\nu(t)).
+\]
+Since $|W| = D - (k - 1) \ge k(k - 2) - (k - 1) = k(k - 3) + 1 > \deg(P_{M_0} - P_{M_1})$, the two polynomials are identically equal: $P_{M_0}(X) = P_{M_1}(X)$ in $\F[X]$.
+
+Finally, compute the formal derivative $P_M'(\nu(a))$ for any $M \ni a$. For every $x \in M \setminus \{a\}$, the factor $(X - \nu(a))^k$ ($k \ge 2$) divides $\prod_{y \in M \setminus \{x\}} (X - \nu(y))^k$, so its derivative vanishes at $X = \nu(a)$. Only the $x = a$ term survives, and its logarithmic derivative cancels the denominator $\prod_{y \in M \setminus \{a\}} (\nu(a) - \nu(y))^k$ identically:
+\[
+  P_M'(\nu(a)) = -(-1)^k \, k \, q(a, \dots, a) \sum_{y \in M \setminus \{a\}} \frac{1}{\nu(a) - \nu(y)}.
+\]
+Equating $P_{M_0}'(\nu(a)) = P_{M_1}'(\nu(a))$ and cancelling the common terms $y \in M_0 \cap M_1 \setminus \{a\}$ leaves
+\[
+  k \, q(a, \dots, a) \left(\frac{1}{\nu(a) - \nu(z)} - \frac{1}{\nu(a) - \nu(u)}\right) = 0.
+\]
+Since $z \neq u$, $\nu$ is injective, and $\operatorname{char}(\F) = 0$, both $k \neq 0$ and $(\nu(a)-\nu(z))^{-1} \neq (\nu(a)-\nu(u))^{-1}$, forcing $q(a, \dots, a) = 0$.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:sharpness}]
+Define $w : \{0, 1, 2, 3\} \to \Q$ by $w(0) = -1, w(1) = 3, w(2) = -3, w(3) = 1$; note that $\sum_{x=0}^3 w(x) x^j = 0$ for $j \in \{0, 1, 2\}$. Define $q : \{0, 1, 2, 3\}^4 \to \Q$ by
+\[
+  q(a_0, a_1, a_2, a_3) = \begin{cases}
+    6 / w(a_3) & \text{if } a_0 = a_1 = a_2 = a_3,\\
+    -3 / w(a_3) & \text{if } (a_0, a_1, a_2, a_3) \text{ is rainbow},\\
+    0 & \text{otherwise},
+  \end{cases}
+\]
+and define the symmetric helper $f(u, v, x_3) := \mathbf{1}_{x_3 = 3}(2\cdot\mathbf{1}_{u = v} - \mathbf{1}_{u \neq v})$, so that $H(u, v) := \sum_{x_3=0}^3 w(x_3) f(u, v, x_3)$ equals $2$ if $u = v$ and $-1$ if $u \neq v$.
+Set $R(a_0, a_1, a_2; x_3) := q(a_0, a_1, a_2, x_3) - f(a_1, a_2, x_3) - f(a_0, a_2, x_3) - f(a_0, a_1, x_3)$. For every triple $(a_0, a_1, a_2)$:
+\begin{itemize}
+  \item if $a_0 = a_1 = a_2 = a$, then $\sum_{x_3} w(x_3) R = w(a)\frac{6}{w(a)} - 3H(a, a) = 6 - 6 = 0$;
+  \item if $|\{a_0, a_1, a_2\}| = 2$, then $q = 0$ for all $x_3$ and $H$ sums to $2 + (-1) + (-1) = 0$;
+  \item if $a_0, a_1, a_2$ are distinct with missing fourth element $d$, then $\sum_{x_3} w(x_3) R = w(d)\frac{-3}{w(d)} - 3(-1) = -3 + 3 = 0$.
+\end{itemize}
+Since $\sum_{x_3=0}^3 w(x_3) R(a_0, a_1, a_2; x_3) = 0$ for every $(a_0, a_1, a_2)$, $R$ is orthogonal to $w$ and hence agrees on $\{0, 1, 2, 3\}$ with its degree-$\le 2$ quadratic interpolant $g_0 + x_3 g_1 + x_3^2 g_2$ through $x_3 \in \{0, 1, 2\}$. Thus $q \in \cS_{\mathrm{id}}(1, 1, 1, 3)$.
+\end{proof}
+
+\section{Consequences and Open Problems}\label{sec:open}
+
+\paragraph{Quantitative consequences.}
+Every downstream consequence of~\cite[Theorem~1]{bucichelee2026} immediately inherits our $5.12\times$ universal (and $8.5\times$--$11.9\times$ small-$k$) exponent-saving boost. In particular, for Erd\H{o}s Problem~\#856 (the maximum harmonic sum $h_k(N) = \sum_{a \in A} 1/a$ of $A \subseteq [N]$ avoiding $k$ distinct integers with equal pairwise least common multiples~\cite{tangzhang2025,luoyangzhu2026}), Corollary~\ref{cor:universal} improves $h_k(N) \ll_k (\log N)^{1 - 1/(16k^3)}$ to $h_k(N) \ll_k (\log N)^{1 - 8/(25k^3)}$ for all $k \ge 3$, while Corollary~\ref{cor:records} gives $h_4(N) \ll (\log N)^{0.98839}\log\log N$, $h_5(N) \ll (\log N)^{0.99515}\log\log N$, and $h_6(N) \ll (\log N)^{0.99754}\log\log N$ (via $\sum_{u \le N^2} \omega(u) c^{\omega(u)}/u \ll (\log N)^c \log\log N$). Likewise, the Ramsey threshold for monochromatic $k$-sunflowers in $c$-colorings of $2^{[N]}$ improves from $N > 32 k^3 \log(3c)$ to $N > \frac{25}{4} k^3 \log(3(k-1)c)$.
+
+\paragraph{Structural meaning of Theorem~\ref{thm:barrier}.}
+Theorem~\ref{thm:barrier} shows that within the coordinatewise polynomial-slice framework, the staircase profile $(0, 1, \dots, k-1)$ is an immovable floor for $k \ge 4$. Because the sum of stage dimensions is $\sum_{i=1}^{k-1} i = \binom{k}{2}$, any exponential saving in $V_k(D, n)$ via coordinatewise polynomial-slice testers requires $D > \binom{k}{2} = \Omega(k^2)$, which after block transfer locks the set-sunflower saving rate to $O(1/k^3)$ (whereas the Deuber--Erd\H{o}s--Gunderson--Kostochka--Meyer lower bound~\cite{deuberetal1997} is $(2 - O(\frac{\log\log k}{k}))^N$). Breaking the $1/k^3$ barrier therefore requires leaving single-coordinate polynomial-slice testers.
+
+We highlight three concrete open problems suggested by our results:
+
+\begin{problem}[Exact Minimum Alphabet Threshold in Theorem~\ref{thm:barrier}]
+Exact numerical nullspace computations over $\Q$ show that for $k = 4$, the staircase barrier already holds at $D = 5 = d_3 + 2$ (and fails at $D = 4 = d_3 + 1$ by Proposition~\ref{prop:sharpness}), while for $k = 5$ it holds at $D = 6$ for all non-staircase profiles with $d_4 \le 4$. Does Theorem~\ref{thm:barrier}(2) hold for all $k \ge 4$ down to the sharp linear threshold $D \ge \max(k + 1, d_{k-1} + 2)$ instead of the quadratic threshold~\eqref{eq:D-threshold}?
+\end{problem}
+
+\begin{problem}[Arbitrary Non-Polynomial Subspaces $U_0, \dots, U_{k-1}$]
+In our numerical tests at $k = 4, D = 5$, generic random subspaces $U_0, U_1, U_2, U_3 \subseteq \R^5$ of dimensions $(1, 2, 2, 2)$, $(2, 2, 2, 2)$, and $(1, 1, 1, 3)$ also admit no diagonally nonvanishing $4$-sunflower tester. Does the staircase barrier $d_r \ge r$ extend to \emph{arbitrary} (possibly non-MDS, structured) subspaces $U_i \subseteq \F^D$ of dimensions $d_i$ when $k \ge 4$ and $D$ is sufficiently large?
+\end{problem}
+
+\begin{problem}[Breaking the $O(1/k^3)$ Barrier via Multi-Coordinate or Pointed Testers]
+In Theorem~\ref{thm:pointed-transfer}, the pointed vector family avoids not only ordinary vector $k$-sunflowers, but also tuples in which state $0$ ($\emptyset$) repeats freely while nonzero entries are distinct. Can a multi-coordinate block tester (acting on pairs of coordinates simultaneously) or a genuinely non-product Boolean-cube/pointed-alphabet tester achieve saving $\omega(1/k^3)$—or ideally $\Omega(1/k^2)$—for $k \ge 4$?
+\end{problem}
+
+\section{Formal Verification, Reproducibility, and AI Disclosure}\label{sec:verification}
+
+All results in this paper are completely formalized in \textbf{Lean~4.31.0 + Mathlib} at
+\begin{center}
+  \url{https://github.com/lluiseriksson/sunflower-asymmetric-bounds} \quad (tag \texttt{v1.0.0}, commit \texttt{49ec4a6}, MIT license).
+\end{center}
+Table~\ref{tab:lean-modules} maps every theorem in this manuscript to its exact Lean~4 declaration. The repository builds cleanly via GitHub Actions CI (\texttt{ubuntu-latest}, run \texttt{\#46906878681}, \texttt{2m 21s}), with zero \texttt{sorry}, zero \texttt{admit}, zero \texttt{native\_decide}, zero compiler warnings, and \texttt{CheckAxioms.lean} confirming that all 12 headline theorems depend exclusively on the three standard axioms \texttt{[propext, Classical.choice, Quot.sound]}. An independent zero-float Python \texttt{Fraction} verifier (\texttt{scripts/verify\_certificates.py}) re-checks all universal inequalities, all $Q = 250$ certificates, and all $256$ tuples of the $k = 4, D = 4$ sharpness witness.
+
+\begin{table}[h]
+\centering
+\caption{Exact correspondence between paper results and Lean~4.31.0 declarations (\texttt{v1.0.0}).}\label{tab:lean-modules}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+Manuscript Result & Lean 4 Module & Formal Theorem Name \\
+\midrule
+Lemma~\ref{lem:multi-rank} (Multi-space rank) & \texttt{Sunflower/LinearRank.lean} & \texttt{card\_le\_sum\_finrank} \\
+Lemma~\ref{lem:interp} (Interpolation) & \texttt{Sunflower/Interpolation.lean} & \texttt{exists\_staircase\_tester} \\
+Theorem~\ref{thm:vector-tilted} (Tilted bound) & \texttt{Sunflower/AsymmetricBound.lean} & \texttt{vector\_sunflower\_tilted\_bound} \\
+Corollary~\ref{cor:vec-closed} (Uniform tilt) & \texttt{Sunflower/AsymmetricBound.lean} & \texttt{vector\_sunflower\_closed\_form} \\
+Theorem~\ref{thm:one-of-D} ($1$-of-$D$ transfer) & \texttt{Sunflower/BlockTransfer.lean} & \texttt{transfer\_one\_of\_D} \\
+Theorem~\ref{thm:pointed-transfer} (Pointed $0/1$ transfer) & \texttt{Sunflower/BlockTransfer.lean} & \texttt{transfer\_zero\_or\_one} \\
+Corollary~\ref{cor:universal} ($2 - \frac{8}{25k^3}$) & \texttt{Sunflower/MainTheorems.lean} & \texttt{universal\_set\_sunflower\_bound} \\
+Corollary~\ref{cor:records} ($k=4, 5, 6$) & \texttt{Sunflower/MainTheorems.lean} & \texttt{record\_k4}, \texttt{record\_k5}, \texttt{record\_k6} \\
+Theorem~\ref{thm:barrier}(1) ($d_0 = 0$ barrier) & \texttt{Sunflower/ParetoBarrier.lean} & \texttt{staircase\_barrier\_fixed\_ref} \\
+Theorem~\ref{thm:barrier}(2) ($k \ge 4$ barrier) & \texttt{Sunflower/ParetoBarrier.lean} & \texttt{staircase\_barrier\_general}, \texttt{staircase\_iff} \\
+Proposition~\ref{prop:sharpness} ($k=4, D=4$) & \texttt{Sunflower/ParetoBarrier.lean} & \texttt{sharpness\_witness\_k4\_D4} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{AI Assistance Disclosure.}
+Conjecture discovery, adversarial falsification, proof engineering, LaTeX drafting, and Lean~4.31.0 formalization were carried out by the author in collaboration with Google Antigravity AI. Every mathematical statement in the manuscript is independently machine-checked by the Lean~4.31.0 kernel without unverified axioms or computational escapes.
+
+\begin{thebibliography}{99}
+
+\bibitem{alonshpilkaumans2013}
+N.~Alon, A.~Shpilka, and C.~Umans, \emph{On sunflowers and matrix multiplication}, Computational Complexity \textbf{22} (2013), 219--243.
+
+\bibitem{bucichelee2026}
+M.~Buci\'c, F.~He, and H.~Lee, \emph{Proof of the Erd\H{o}s--Szemer\'edi sunflower conjecture}, arXiv:2610.26686 (October 2026).
+
+\bibitem{crootlevpach2017}
+E.~Croot, V.~F.~Lev, and P.~P.~Pach, \emph{Progression-free sets in $\mathbb{Z}_4^n$ are exponentially small}, Annals of Mathematics \textbf{185} (2017), 331--337.
+
+\bibitem{deuberetal1997}
+W.~A.~Deuber, P.~Erd\H{o}s, D.~S.~Gunderson, A.~V.~Kostochka, and A.~G.~Meyer, \emph{Intersection statements for systems of sets}, Journal of Combinatorial Theory, Series A \textbf{79} (1997), 118--132.
+
+\bibitem{ellenberggijswijt2017}
+J.~S.~Ellenberg and D.~Gijswijt, \emph{On large subsets of $\mathbb{F}_q^n$ with no three-term arithmetic progression}, Annals of Mathematics \textbf{185} (2017), 339--343.
+
+\bibitem{erdos1970extremal}
+P.~Erd\H{o}s, \emph{Some extremal problems in graph theory}, in Combinatorial Theory and its Applications, I (Balatonf\"ured, 1969), North-Holland, 1970, pp.~393--404.
+
+\bibitem{erdosszem1978}
+P.~Erd\H{o}s and E.~Szemer\'edi, \emph{Combinatorial properties of systems of sets}, Journal of Combinatorial Theory, Series A \textbf{24} (1978), 308--313.
+
+\bibitem{karingulalovett2026}
+S.~R.~Karingula and S.~Lovett, \emph{Slice rank barriers for $k$-sunflowers on the Boolean cube}, preprint (2026).
+
+\bibitem{luoyangzhu2026}
+G.~Luo, Q.~Yang, and H.~Zhu, \emph{Squarefree multipliers, harmonic sums, and sunflower-free set systems}, preprint (2026).
+
+\bibitem{naslundsawin2017}
+E.~Naslund and W.~Sawin, \emph{Upper bounds for sunflower-free sets}, Forum of Mathematics, Sigma \textbf{5} (2017), e15.
+
+\bibitem{tangzhang2025}
+Q.~Tang and Y.~Zhang, \emph{On sets without $k$ elements of equal pairwise least common multiple}, preprint (2025).
+
+\bibitem{tao2016}
+T.~Tao, \emph{A symmetric formulation of the Croot--Lev--Pach--Ellenberg--Gijswijt capset bound}, blog post (2016).
+
+\end{thebibliography}
+
+\end{document}
